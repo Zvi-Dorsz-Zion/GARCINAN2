@@ -65,6 +65,14 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: App icon and launch screen
+        run: |
+          RES=android/app/src/main/res
+          # Capacitor's default splash images (its logo) give way to drawable/splash.xml from android-res
+          find "$RES" -name 'splash.png' -path '*/drawable*' -delete
+          cp -r android-res/. "$RES/"
+          ls "$RES"/mipmap-anydpi-v26 "$RES"/drawable
+
       - name: Set versionCode (must increase on every build)
         run: |
           sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle
@@ -97,4 +105,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: נוסחאות התלמוד ${{ github.ref_name }}
+          body_path: release-notes.md
           files: TalmudFormulas.apk

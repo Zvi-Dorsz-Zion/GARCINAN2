@@ -11,17 +11,26 @@
     <button id="btnMenu" class="icon-btn" aria-label="פתח ניווט">
       <svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
+    <button id="btnPrevPage" class="icon-btn nav-btn" aria-label="הדף הקודם" disabled>
+      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
     <div class="topbar-title">
       <strong id="titleMasechet">נוסחאות התלמוד</strong>
       <span id="titleLocation" class="topbar-sub"></span>
     </div>
+    <button id="btnNextPage" class="icon-btn nav-btn" aria-label="הדף הבא" disabled>
+      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button id="btnFind" class="icon-btn" aria-label="חיפוש בדף" disabled>
+      <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
     <button id="btnSettings" class="icon-btn" aria-label="הגדרות תצוגה">
       <svg viewBox="0 0 24 24" width="21" height="21"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
     </button>
   </header>
 
   <div id="loadingScreen" class="loading-screen">
-    <div class="loading-mark">ת</div>
+    <img class="loading-mark" src="img/icon.svg" alt="" />
     <p id="loadingText">טוען את מסד הנוסחאות…</p>
     <div id="importBox" class="import-box" hidden>
       <button class="cta-btn" id="btnPick">בחירת קובץ המאגר מהמכשיר</button>
@@ -32,56 +41,98 @@
 
   <div id="drawerScrim" class="drawer-scrim"></div>
   <nav id="drawer" class="drawer" aria-label="ניווט מסכתות ודפים">
-    <div class="drawer-head"><input id="searchBox" type="search" placeholder="חיפוש מסכת…" class="search-box" /></div>
+    <div class="drawer-head">
+      <input id="searchBox" type="search" placeholder="מסכת ודף, למשל: ברכות סא" class="search-box" enterkeyhint="go" />
+      <div class="segmented drawer-tabs" id="drawerTabs">
+        <button data-tab="m">מסכתות</button><button data-tab="b">סימניות</button><button data-tab="r">אחרונים</button>
+      </div>
+    </div>
     <div class="drawer-cols">
       <div class="drawer-col" id="colMasechtot">
-        <div class="drawer-col-label">מסכת</div>
         <div class="drawer-list" id="listMasechtot"></div>
       </div>
       <div class="drawer-col" id="colPages" hidden>
         <div class="drawer-col-label"><button class="back-link" id="backToMasechtot">› חזרה למסכתות</button></div>
         <div class="drawer-list" id="listPages"></div>
       </div>
-      <div class="drawer-col" id="colSections" hidden>
-        <div class="drawer-col-label"><button class="back-link" id="backToPages">› חזרה לדפים</button></div>
-        <div class="drawer-list" id="listSections"></div>
+      <div class="drawer-col" id="colBookmarks" hidden>
+        <div class="drawer-list" id="listBookmarks"></div>
+      </div>
+      <div class="drawer-col" id="colRecent" hidden>
+        <div class="drawer-list" id="listRecent"></div>
       </div>
     </div>
   </nav>
 
-  <div id="settingsScrim" class="drawer-scrim"></div>
+  <div id="settingsSheetScrim" class="drawer-scrim"></div>
   <div id="settingsSheet" class="bottom-sheet" aria-label="הגדרות תצוגה">
     <div class="sheet-handle"></div>
     <h2 class="sheet-title">תצוגה</h2>
     <div class="setting-row"><span>ערכת נושא</span>
       <div class="segmented" id="themeSwitch"><button data-theme="parchment">קלף</button><button data-theme="ink">כהה</button></div></div>
+    <div class="setting-row"><span>גופן</span>
+      <select id="fontSelect" class="select">
+        <option value="">ברירת מחדל</option>
+        <option value="frank">פרנק רוהל</option>
+        <option value="david">דוד</option>
+        <option value="notoserif">נוטו סריף</option>
+        <option value="notosans">נוטו סאנס (ללא תגים)</option>
+      </select></div>
     <div class="setting-row"><span>גודל טקסט</span>
       <div class="stepper"><button id="fontMinus" class="icon-btn small">א־</button><span id="fontSizeLabel">100%</span><button id="fontPlus" class="icon-btn small">א+</button></div></div>
+    <div class="setting-row wrap"><span>עדי נוסח להצגה</span>
+      <div class="segmented multi" id="typeSwitch"><button data-type="print">דפוסים</button><button data-type="ms">כתבי יד</button><button data-type="frag">קטעים וגניזה</button></div></div>
     <div class="setting-row"><span>הצג רק נוסחאות שיש בהן שינוי<br><small class="hint">כבוי = מוצגות כל הנוסחאות</small></span><label class="switch"><input type="checkbox" id="toggleOnlyChanged" /><span class="switch-track"></span></label></div>
+    <div class="setting-row"><span>הסתר שינויים קלים<br><small class="hint">קיצורים, ראשי תיבות, י' חסרה, אותיות שלא נקראות</small></span><label class="switch"><input type="checkbox" id="toggleHideAbbrev" checked /><span class="switch-track"></span></label></div>
     <div class="setting-row"><span>תצוגת מילים</span><label class="switch"><input type="checkbox" id="toggleWordMode" /><span class="switch-track"></span></label></div>
     <div class="setting-row"><span>מצב קריאה (כל הדף ברצף)</span><label class="switch"><input type="checkbox" id="toggleReadMode" /><span class="switch-track"></span></label></div>
-    <div class="setting-row"><span>הסתר סימון בקיצורים</span><label class="switch"><input type="checkbox" id="toggleHideAbbrev" checked /><span class="switch-track"></span></label></div>
     <div class="setting-row"><span>מאגר נתונים<br><small id="dbSourceLabel" class="hint"></small></span><button id="btnReplaceDb" class="chip">החלפה</button></div>
+  </div>
+
+  <div id="wordSheetScrim" class="drawer-scrim"></div>
+  <div id="wordSheet" class="bottom-sheet word-sheet" aria-label="המילה בכל עדי הנוסח">
+    <div class="sheet-handle"></div>
+    <div id="wordSheetBody"></div>
   </div>
 
   <main id="mainContent" class="main-content">
     <div id="emptyState" class="empty-state">
-      <div class="empty-mark">📜</div>
+      <img class="empty-mark" src="img/icon.svg" alt="" />
       <h1>בחרו מסכת ודף</h1>
       <p>פתחו את הניווט כדי להשוות בין נוסחאות הגמרא.</p>
       <button class="cta-btn" id="btnOpenNavEmpty">פתיחת ניווט</button>
     </div>
     <div id="compareView" class="compare-view" hidden>
+      <div id="findBar" class="find-bar" hidden>
+        <input id="findInput" type="search" placeholder="חיפוש בדף…" enterkeyhint="search" />
+        <span id="findCount" class="find-count"></span>
+        <button id="findPrev" class="icon-btn small" aria-label="התוצאה הקודמת">▲</button>
+        <button id="findNext" class="icon-btn small" aria-label="התוצאה הבאה">▼</button>
+        <button id="findClose" class="icon-btn small" aria-label="סגירת החיפוש">✕</button>
+      </div>
       <div id="sectionChips" class="chip-row"></div>
       <div id="witnessTabs" class="witness-tabs"></div>
       <div class="legend">
-        <span class="legend-item"><i class="mark mark-add"></i> תוספת</span>
-        <span class="legend-item"><i class="mark mark-miss"></i> חיסרון</span>
-        <span class="legend-item"><i class="mark mark-diff"></i> שינוי</span>
+        <div class="legend-keys">
+          <span class="legend-item"><i class="mark mark-add"></i> תוספת</span>
+          <span class="legend-item"><i class="mark mark-miss"></i> חיסרון</span>
+          <span class="legend-item"><i class="mark mark-diff"></i> שינוי</span>
+        </div>
+        <div class="actions">
+          <button id="btnBookmark" class="icon-btn small action" aria-label="הוספת סימנייה">☆</button>
+          <button id="btnCopy" class="icon-btn small action" aria-label="העתקת הנוסח">
+            <svg viewBox="0 0 24 24" width="17" height="17"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          </button>
+          <button id="btnShare" class="icon-btn small action" aria-label="שיתוף הנוסח">
+            <svg viewBox="0 0 24 24" width="17" height="17"><circle cx="18" cy="5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="19" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" stroke="currentColor" stroke-width="2"/></svg>
+          </button>
+        </div>
       </div>
       <article id="textPane" class="text-pane" dir="rtl"></article>
     </div>
   </main>
+  <div id="pullHint" class="pull-hint"></div>
+  <div id="toast" class="toast" role="status"></div>
 
   <script src="js/sql-wasm.js"></script>
   <script src="js/diff.js"></script>

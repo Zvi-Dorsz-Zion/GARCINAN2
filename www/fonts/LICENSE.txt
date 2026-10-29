@@ -1,0 +1,2 @@
+Hebrew subsets of Frank Ruhl Libre, David Libre, Noto Serif Hebrew and Noto Sans Hebrew (via @fontsource).
+Licensed under the SIL Open Font License 1.1 — https://openfontlicense.org
