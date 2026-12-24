@@ -477,11 +477,64 @@
       const on = w.wid === state.witness;
       t.className = 'witness-tab' + (on ? ' active' : '');
       t.innerHTML = esc(w.name) + (w.position === 0 ? '<span class="rep-star">★</span>' : '');
-      t.onclick = () => { state.witness = w.wid; renderWitnessTabs(); computeFind(); renderChips(); renderText(); };
+      t.onclick = () => keepPlace(() => { state.witness = w.wid; renderWitnessTabs(); computeFind(); renderChips(); renderText(); });
       wrap.appendChild(t);
       if (on) active = t;
     });
     if (active) active.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }
+
+  // ---- keep the reading place when switching witness ----
+  // The place is a word, not a scroll height: witnesses differ in length. A word is identified by its row in the
+  // section's word table, which is shared by all witnesses.
+  let place = null; // { page, sid, row, y (height on screen), top (scrollTop it was restored to) }
+
+  // grid row of a rendered word; null when the section has no word table
+  function rowOf(t) {
+    const p = t.closest('[data-sec]');
+    if (!p) return null;
+    if (t.dataset.sw != null) return +t.dataset.sw;
+    const rows = sectionWords(+p.dataset.sec).perWit.get(t.dataset.k != null ? +p.dataset.wid : repId());
+    const r = rows && rows[+(t.dataset.k != null ? t.dataset.k : t.dataset.r)];
+    return r == null ? null : r;
+  }
+
+  function currentPlace() {
+    const main = $('mainContent');
+    if (main.scrollTop <= 1 || !state.page) return null;
+    // nothing was scrolled since the last switch: reuse its word, so going through several witnesses doesn't drift
+    if (place && place.page === state.page.id && Math.abs(place.top - main.scrollTop) <= 2) return place;
+    const bar = $('findBar');
+    const top = main.getBoundingClientRect().top + (bar.hidden ? 0 : bar.offsetHeight);
+    const words = $('textPane').querySelectorAll('[data-k],[data-r],[data-sw]');
+    for (const t of words) {
+      const y = t.getBoundingClientRect().top;
+      if (y < top) continue;
+      const row = rowOf(t);
+      if (row != null) return { page: state.page.id, sid: +t.closest('[data-sec]').dataset.sec, row, y };
+    }
+    return null;
+  }
+
+  function restorePlace(a) {
+    const main = $('mainContent'), pane = $('textPane');
+    let best = null, gap = Infinity;
+    pane.querySelectorAll(`[data-sec="${a.sid}"] [data-k],[data-sec="${a.sid}"] [data-r],[data-sec="${a.sid}"] [data-sw]`).forEach((t) => {
+      const row = rowOf(t);
+      if (row != null && Math.abs(row - a.row) < gap) { best = t; gap = Math.abs(row - a.row); }
+    });
+    // reading mode, and this witness has no text for the section: stay at the section's heading
+    if (!best) best = pane.querySelector(`[data-head="${a.sid}"]`);
+    if (!best) return;
+    main.scrollTop += best.getBoundingClientRect().top - a.y;
+    place = Object.assign({}, a, { top: main.scrollTop });
+  }
+
+  function keepPlace(change) {
+    const a = currentPlace();
+    change();
+    if (a) restorePlace(a);
+    saveLast();
   }
 
   // dir: +1 = next witness (its tab is to the left), -1 = previous
@@ -490,11 +543,13 @@
     if (state.wordMode || list.length < 2) return;
     let i = list.findIndex((w) => w.wid === state.witness);
     i = (i + dir + list.length) % list.length;
-    state.witness = list[i].wid;
-    renderWitnessTabs();
-    computeFind();
-    renderChips();
-    renderText();
+    keepPlace(() => {
+      state.witness = list[i].wid;
+      renderWitnessTabs();
+      computeFind();
+      renderChips();
+      renderText();
+    });
     const pane = $('textPane');
     pane.classList.remove('slide-in-left', 'slide-in-right', 'slide-in-up', 'slide-in-down');
     void pane.offsetWidth;
@@ -919,7 +974,7 @@
       // the chosen witness may be filtered out by "only changed" — show it anyway by turning the filter off
       if (!buildWitnessList().some((w) => w.wid === state.witness)) { state.onlyChanged = false; applyPrefs(); savePrefs(); }
       closeSheet('wordSheet');
-      refresh();
+      keepPlace(refresh);
     });
 
     // save scroll position (debounced)
