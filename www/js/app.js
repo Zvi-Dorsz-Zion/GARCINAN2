@@ -558,21 +558,38 @@
 
   const isHit = (w) => state.findTerms.length && state.findTerms.some((t) => D.norm(w).includes(t));
 
+  // ---- places where the synopsis on the source site ("הכי גרסינן") shows the text wrongly ----
+  // Optional table in talmud.db; databases without it simply have no notes.
+  let hasNotes = null;
+  const noteCache = new Map();
+  function siteNotes(sid) {
+    if (hasNotes === null) hasNotes = q("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'site_display_notes'").length > 0;
+    if (!hasNotes) return [];
+    if (!noteCache.has(sid)) {
+      if (noteCache.size > 300) noteCache.clear();
+      noteCache.set(sid, q('SELECT witness_id AS wid, token_index AS k, shown_on_site AS shown, source_text AS src, corrected FROM site_display_notes WHERE section_id = ?', [sid]));
+    }
+    return noteCache.get(sid);
+  }
+  const noteClass = (n) => !n ? '' : n.corrected ? ' site-note' : ' site-note site-open';
+
   // data-k = index of the token in the witness's own text (matches the word table), data-r = index in the representative
-  function renderDiff(rep, cur, isRep) {
+  function renderDiff(rep, cur, isRep, notes = []) {
+    const nt = (j) => notes.length ? noteClass(notes.find((n) => n.k === j + off)) : '';
     const c = splitOrder(cur);
     const off = c.order ? 2 : 0; // the marker's two words are part of the word table
     const badge = c.order ? '<span class="order-mark">שינוי סדר</span> ' : '';
     const hit = (w) => isHit(w) ? ' hit' : '';
-    if (isRep) return badge + D.tokens(c.text).map((w, j) => `<span class="t${hit(w)}" data-k="${j + off}">${esc(w)}</span>`).join(' ');
+    if (isRep) return badge + D.tokens(c.text).map((w, j) => `<span class="t${hit(w)}${nt(j)}" data-k="${j + off}">${esc(w)}</span>`).join(' ');
     return badge + D.diffWords(splitOrder(rep).text, c.text).map((d) => {
       const at = d.j != null ? `data-k="${d.j + off}"` : `data-r="${d.i}"`;
       const mn = d.minor ? ' w-minor' : '';
-      if (d.t === 'eq') return `<span class="t${hit(d.w)}" ${at}>${esc(d.w)}</span>`;
-      if (d.t === 'gap') return `<span class="t w-gap" ${at}>${esc(d.w)}</span>`;
-      if (d.t === 'add') return `<span class="t w w-add${hit(d.w)}" ${at}>${esc(d.w)}</span>`;
+      const sn = d.j != null ? nt(d.j) : '';
+      if (d.t === 'eq') return `<span class="t${hit(d.w)}${sn}" ${at}>${esc(d.w)}</span>`;
+      if (d.t === 'gap') return `<span class="t w-gap${sn}" ${at}>${esc(d.w)}</span>`;
+      if (d.t === 'add') return `<span class="t w w-add${hit(d.w)}${sn}" ${at}>${esc(d.w)}</span>`;
       if (d.t === 'miss') return `<span class="t w w-miss${hit(d.w)}" ${at}>${esc(d.w)}</span>`;
-      return `<span class="t w w-diff${mn}${hit(d.w) || hit(d.was)}" ${at} title="${esc(d.was)}">${esc(d.w)}</span>`;
+      return `<span class="t w w-diff${mn}${hit(d.w) || hit(d.was)}${sn}" ${at} title="${esc(d.was)}">${esc(d.w)}</span>`;
     }).join(' ');
   }
 
@@ -598,7 +615,12 @@
     } catch (e) { console.error('restore failed', e); }
   }
 
-  function renderText() { renderTextInner(); updateActions(); saveLast(); }
+  function renderText() {
+    renderTextInner();
+    $('legendSite').hidden = !$('textPane').querySelector('.site-note');
+    updateActions();
+    saveLast();
+  }
   function renderTextInner() {
     const pane = $('textPane');
     pane.className = 'text-pane' + (state.hideAbbrev ? ' hide-abbrev' : '');
@@ -612,7 +634,7 @@
       if (state.readMode) html += `<div class="section-heading" data-head="${s.id}">${esc(s.section_label)}</div>`;
       // the selected witness doesn't cover this section — say so instead of showing the representative text as if it were its text
       if (!cur) { html += '<p class="no-text">אין בעד נוסח זה טקסט לקטע הזה.</p>'; return; }
-      html += `<p data-sec="${s.id}" data-wid="${cur.wid}">${renderDiff(rep.content, cur.content, cur === rep)}</p>`;
+      html += `<p data-sec="${s.id}" data-wid="${cur.wid}">${renderDiff(rep.content, cur.content, cur === rep, siteNotes(s.id).filter((n) => n.wid === cur.wid))}</p>`;
     });
     if (state.onlyChanged && state.visible && state.visible.length === 1 && html) {
       html = '<div class="no-change">בקטע הזה אין נוסחאות שונות מהנוסח המייצג.</div>' + html;
@@ -661,10 +683,12 @@
     pane.classList.add('word-mode');
     if (!state.section) { pane.innerHTML = ''; return; }
     const sid = state.section.id;
-    const { grid } = sectionWords(sid);
+    const { grid, perWit } = sectionWords(sid);
     if (!grid.length) { pane.innerHTML = '<p>אין נתוני מילים לקטע זה.</p>' + sectionNavHtml(); return; }
     const rid = repId();
     const shown = new Set(witnessesForSection(sid).filter(typeShown).map((w) => w.wid));
+    const noted = new Map(); // grid row → note, for the witnesses on display
+    siteNotes(sid).forEach((n) => { const r = perWit.get(n.wid); if (r && shown.has(n.wid)) noted.set(r[n.k], n); });
     let html = '';
     grid.forEach((g, idx) => {
       const base = g.get(rid);
@@ -677,9 +701,9 @@
         variants.get(k).push(witnessName(wid));
       });
       if (!variants.size) return;
-      const hit = base != null && isHit(base) ? ' hit' : '';
+      const hit = (base != null && isHit(base) ? ' hit' : '') + noteClass(noted.get(idx));
       if (base == null) {
-        html += `<span class="t w w-add" data-sw="${idx}">${esc([...variants.keys()].join(' | '))}</span> `;
+        html += `<span class="t w w-add${hit}" data-sw="${idx}">${esc([...variants.keys()].join(' | '))}</span> `;
       } else if (variants.size === 1) {
         html += `<span class="t${hit}" data-sw="${idx}">${esc(base)}</span> `;
       } else {
@@ -723,6 +747,16 @@
     return Object.keys(c).filter((k) => c[k]).map((k) => c[k] === 1 ? (k === 'ms' ? 'כ"י אחד' : TYPE_LABEL[k][0] + ' אחד') : `${c[k]} ${TYPE_LABEL[k][1]}`).join(', ');
   }
 
+  // explains, for the word on this row of the word table, what the site shows and what the source transcription has
+  function noteHtml(sid, idx, shownIds) {
+    const { perWit } = sectionWords(sid);
+    return siteNotes(sid).filter((n) => shownIds.has(n.wid) && (perWit.get(n.wid) || [])[n.k] === idx).map((n) =>
+      `<div class="ws-site${n.corrected ? '' : ' open'}"><b>${esc(witnessName(n.wid))}</b>: ` + (n.corrected
+        ? `באתר "הכי גרסינן" מוצג בטעות <bdi class="ws-bad">${esc(n.shown)}</bdi>. כאן תוקן לפי ההעתקה המקורית: <bdi class="ws-good">${esc(n.src)}</bdi>`
+        : `ייתכן שהתצוגה באתר "הכי גרסינן" משובשת. מוצג שם <bdi class="ws-bad">${esc(n.shown)}</bdi>, וכנראה צריך להיות <bdi class="ws-good">${esc(n.src)}</bdi>. טרם אומת, ולכן כאן הושאר כמו באתר.`)
+      + '</div>').join('');
+  }
+
   function showWordSheet(sid, idx) {
     const { grid } = sectionWords(sid);
     const rid = repId();
@@ -764,6 +798,7 @@
     $('wordSheetBody').innerHTML = `
       <div class="ws-head"><span class="ws-word">${esc(base == null ? grid[idx].values().next().value : base)}</span>
         <span class="ws-loc">${esc(shortName(state.masechet.name))} ${esc(state.page.page_label)} · ${esc(sec ? sec.section_label : '')}</span></div>
+      ${noteHtml(sid, idx, new Set(ws.map((w) => w.wid)))}
       <div class="ws-summary">${summary}</div>
       <div class="ws-hint">${state.wordMode ? '' : 'לחיצה על עד נוסח עוברת אליו'}</div>
       <div class="ws-list">${rowsHtml}</div>`;

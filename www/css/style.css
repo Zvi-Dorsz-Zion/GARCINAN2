@@ -174,6 +174,16 @@ button{font-family:inherit}
 
 /* ---- text: tappable words, section navigation ---- */
 .text-pane .t{cursor:pointer}
+/* the site's synopsis shows this word wrongly; dotted = corrected here, dashed = not settled yet */
+.text-pane .site-note,.text-pane.hide-abbrev .site-note.w-minor{border-bottom:2px dotted var(--wine)}
+.text-pane .site-note.site-open,.text-pane.hide-abbrev .site-note.site-open.w-minor{border-bottom-style:dashed}
+.mark-site{background:none;border-bottom:2px dotted var(--wine);border-radius:0}
+.legend-item[hidden]{display:none}
+.ws-site{border-inline-start:3px solid var(--wine);background:var(--paper-deep);border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:13.5px;line-height:1.6;overflow-wrap:anywhere}
+.ws-site.open{border-inline-start-style:dashed}
+.ws-site bdi{font-family:var(--text-font);font-size:1.15em;font-weight:700}
+.ws-site .ws-bad{color:var(--miss)}
+.ws-site .ws-good{color:var(--add)}
 .sec-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:22px;padding-top:12px;border-top:1px solid var(--paper-line);font-family:-apple-system,sans-serif;font-size:12px;color:var(--ink-soft)}
 .sec-nav button{border:1px solid var(--paper-line);background:var(--paper-deep);color:var(--ink);border-radius:99px;padding:9px 14px;font-size:13px;cursor:pointer;white-space:nowrap}
 .pull-hint{position:fixed;left:50%;bottom:calc(18px + var(--safe-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:35;background:var(--ink);color:var(--paper);font-size:13px;padding:8px 14px;border-radius:99px;transition:opacity .15s,transform .15s;white-space:nowrap}
