@@ -15,8 +15,8 @@ permissions:
   contents: write
 
 env:
-  DB_REPO: ACHI-GARCINAN/Talmud-Formulas-Software
-  DB_TAG: "1.0"
+  DB_REPO: Zvi-Dorsz-Zion/GARCINAN2
+  DB_TAG: "db-2"
 
 jobs:
   build:
